@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
-import { CalendarEntry } from '../types';
-import { formatLongDate } from '../lib/utils';
+import { useEffect } from 'react';
+import { useAppShell } from '../context/AppShellContext';
+import { useCachedResource } from '../hooks/useCachedResource';
 import { supabase } from '../lib/supabase';
+import { formatLongDate } from '../lib/utils';
+import { CalendarEntry } from '../types';
 
 export function CalendarScreen() {
-  const [events, setEvents] = useState<CalendarEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const load = async () => {
+  const { registerRefresh } = useAppShell();
+  const eventsResource = useCachedResource<CalendarEntry[]>({
+    cacheKey: 'calendar:events',
+    loader: async () => {
       const [{ data: liturgical, error: liturgicalError }, { data: community, error: communityError }] =
         await Promise.all([
           supabase.from('liturgical_calendar').select('*').order('date', { ascending: true }),
@@ -16,11 +17,10 @@ export function CalendarScreen() {
         ]);
 
       if (liturgicalError || communityError) {
-        setLoading(false);
-        return;
+        throw liturgicalError ?? communityError;
       }
 
-      const merged: CalendarEntry[] = [
+      return [
         ...((liturgical ?? []).map((item) => ({
           id: `liturgical-${item.name}-${item.date}`,
           title: item.name,
@@ -39,13 +39,12 @@ export function CalendarScreen() {
           source: 'community' as const,
         })) as CalendarEntry[]),
       ].sort((a, b) => a.date.localeCompare(b.date));
+    },
+  });
 
-      setEvents(merged);
-      setLoading(false);
-    };
-
-    void load();
-  }, []);
+  useEffect(() => registerRefresh('calendar', async () => {
+    await eventsResource.refresh();
+  }), [eventsResource, registerRefresh]);
 
   return (
     <div className="space-y-5">
@@ -57,11 +56,16 @@ export function CalendarScreen() {
         </p>
       </section>
       <div className="grid gap-4">
-        {loading && <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm">Loading events...</p>}
-        {!loading && events.length === 0 && (
+        {eventsResource.loading && !(eventsResource.data ?? []).length && (
+          <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm">Loading events...</p>
+        )}
+        {eventsResource.error && (
+          <p className="rounded-2xl bg-magenta/10 px-4 py-3 text-sm text-magenta">{eventsResource.error}</p>
+        )}
+        {!eventsResource.loading && (eventsResource.data ?? []).length === 0 && (
           <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm">No events found.</p>
         )}
-        {events.map((event) => (
+        {(eventsResource.data ?? []).map((event) => (
           <article key={event.id} className="rounded-[2rem] border border-sand bg-white/80 p-5">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>

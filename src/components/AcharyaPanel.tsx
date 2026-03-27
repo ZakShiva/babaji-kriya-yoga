@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
+import { useAppShell } from '../context/AppShellContext';
+import { useCachedResource } from '../hooks/useCachedResource';
 import { supabase } from '../lib/supabase';
 import { CommunityEventInput, Profile } from '../types';
 
@@ -14,7 +16,7 @@ interface StudentOption {
 }
 
 export function AcharyaPanel({ profile, onBack }: AcharyaPanelProps) {
-  const [students, setStudents] = useState<StudentOption[]>([]);
+  const { registerRefresh } = useAppShell();
   const [studentId, setStudentId] = useState('');
   const [level, setLevel] = useState(1);
   const [date, setDate] = useState('');
@@ -27,13 +29,17 @@ export function AcharyaPanel({ profile, onBack }: AcharyaPanelProps) {
   });
   const [status, setStatus] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadStudents = async () => {
+  const studentsResource = useCachedResource<StudentOption[]>({
+    cacheKey: 'acharya:students',
+    loader: async () => {
       const { data } = await supabase.from('profiles').select('id, display_name').order('display_name');
-      setStudents((data ?? []) as StudentOption[]);
-    };
-    void loadStudents();
-  }, []);
+      return (data ?? []) as StudentOption[];
+    },
+  });
+
+  useEffect(() => registerRefresh('acharya', async () => {
+    await studentsResource.refresh();
+  }), [registerRefresh, studentsResource]);
 
   const handleInitiation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -88,7 +94,7 @@ export function AcharyaPanel({ profile, onBack }: AcharyaPanelProps) {
                 required
               >
                 <option value="">Select student</option>
-                {students.map((student) => (
+                {(studentsResource.data ?? []).map((student) => (
                   <option key={student.id} value={student.id}>
                     {student.display_name || student.id}
                   </option>

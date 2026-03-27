@@ -1,15 +1,17 @@
 import { Dispatch, SetStateAction, useEffect, useState } from 'react';
 import { ArrowLeft, LogOut, Save } from 'lucide-react';
+import { useAppShell } from '../context/AppShellContext';
+import { useCachedResource } from '../hooks/useCachedResource';
 import { supabase } from '../lib/supabase';
-import { Initiation, Profile, ScreenKey } from '../types';
 import { formatLongDate } from '../lib/utils';
+import { Initiation, Profile, ScreenKey } from '../types';
 
 interface ProfileScreenProps {
   profile: Profile;
   setProfile: Dispatch<SetStateAction<Profile | null>>;
   onBack?: () => void;
   onSignOut: () => void;
-  navigate: Dispatch<SetStateAction<ScreenKey>>;
+  navigate: (screen: ScreenKey) => void;
 }
 
 export function ProfileScreen({
@@ -19,22 +21,27 @@ export function ProfileScreen({
   onSignOut,
   navigate,
 }: ProfileScreenProps) {
+  const { registerRefresh } = useAppShell();
   const [displayName, setDisplayName] = useState(profile.display_name || '');
   const [language, setLanguage] = useState(profile.language || 'en');
-  const [timeline, setTimeline] = useState<Initiation[]>([]);
   const [status, setStatus] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadInitiations = async () => {
-      const { data } = await supabase
+  const timelineResource = useCachedResource<Initiation[]>({
+    cacheKey: `profile:timeline:${profile.id}`,
+    loader: async () => {
+      const { data, error } = await supabase
         .from('initiations')
         .select('*')
         .eq('student_id', profile.id)
         .order('date', { ascending: false });
-      setTimeline((data ?? []) as Initiation[]);
-    };
-    void loadInitiations();
-  }, [profile.id]);
+      if (error) throw error;
+      return (data ?? []) as Initiation[];
+    },
+  });
+
+  useEffect(() => registerRefresh('profile', async () => {
+    await timelineResource.refresh();
+  }), [registerRefresh, timelineResource]);
 
   const handleSave = async () => {
     const updates = {
@@ -124,10 +131,16 @@ export function ProfileScreen({
         <section className="rounded-[2rem] border border-sand bg-white/80 p-5">
           <h2 className="font-display text-3xl text-ink">Initiation Timeline</h2>
           <div className="mt-4 space-y-3">
-            {timeline.length === 0 && (
+            {(timelineResource.data ?? []).length === 0 && !timelineResource.loading && (
               <p className="rounded-2xl bg-cream/70 px-4 py-3 text-sm text-stone-600">No initiation records yet.</p>
             )}
-            {timeline.map((item) => (
+            {timelineResource.loading && !(timelineResource.data ?? []).length && (
+              <p className="rounded-2xl bg-cream/70 px-4 py-3 text-sm text-stone-600">Loading initiation history...</p>
+            )}
+            {timelineResource.error && (
+              <p className="rounded-2xl bg-magenta/10 px-4 py-3 text-sm text-magenta">{timelineResource.error}</p>
+            )}
+            {(timelineResource.data ?? []).map((item) => (
               <div key={item.id} className="rounded-2xl bg-cream/70 px-4 py-4">
                 <p className="text-xs uppercase tracking-[0.2em] text-gold">Level {item.level}</p>
                 <p className="mt-1 font-semibold text-ink">{formatLongDate(item.date)}</p>
