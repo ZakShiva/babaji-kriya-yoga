@@ -46,6 +46,15 @@ select {
   color: #2b2116;
 }
 
+.calendar-shell {
+  height: 720px;
+}
+
+.calendar-shell .rbc-calendar {
+  height: 100%;
+  color: #2b2116;
+}
+
 .calendar-shell .rbc-toolbar button {
   border: 1px solid rgba(184, 150, 12, 0.18);
   background: rgba(247, 241, 230, 0.82);
@@ -94,8 +103,30 @@ select {
   color: #7c674f;
 }
 
+.calendar-shell .rbc-button-link {
+  color: #2b2116;
+  font-weight: 700;
+}
+
+.calendar-shell .rbc-date-cell {
+  padding-right: 0.45rem;
+}
+
+.calendar-shell .rbc-date-cell > a,
+.calendar-shell .rbc-date-cell > button {
+  color: #5b4a36;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .calendar-shell .rbc-off-range-bg {
   background: rgba(239, 227, 212, 0.45);
+}
+
+.calendar-shell .rbc-off-range .rbc-button-link,
+.calendar-shell .rbc-off-range .rbc-date-cell > a,
+.calendar-shell .rbc-off-range .rbc-date-cell > button {
+  color: #a99986;
 }
 
 .calendar-shell .rbc-today {
@@ -123,6 +154,10 @@ select {
 }
 
 @media (max-width: 768px) {
+  .calendar-shell {
+    height: 640px;
+  }
+
   .calendar-shell .rbc-toolbar {
     flex-direction: column;
     align-items: stretch;

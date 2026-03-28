@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import { enUS } from 'date-fns/locale';
-import { format, getDay, parse, startOfWeek } from 'date-fns';
+import { addHours, format, getDay, parse, startOfWeek } from 'date-fns';
 import { useAppShell } from '../context/AppShellContext';
 import { useCachedResource } from '../hooks/useCachedResource';
 import { supabase } from '../lib/supabase';
@@ -69,7 +69,7 @@ export function CalendarScreen() {
       (eventsResource.data ?? []).map((event) => ({
         ...event,
         start: new Date(event.date),
-        end: new Date(event.date),
+        end: addHours(new Date(event.date), 1),
         allDay: true,
       })) as CalendarEvent[],
     [eventsResource.data],
@@ -88,11 +88,11 @@ export function CalendarScreen() {
           Liturgical observances and community gatherings are merged into one timeline.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.26em] text-stone-500">Calendario</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.26em] text-stone-500">Calendar View</p>
           <div className="inline-flex rounded-full bg-cream p-1">
             {([
-              ['list', 'Lista'],
-              ['calendar', 'Calendario'],
+              ['list', 'List'],
+              ['calendar', 'Calendar'],
             ] as const).map(([mode, label]) => (
               <button
                 key={mode}
