@@ -5,3 +5,5 @@ dist
 android
 ios
 .capacitor
+.vercel
+.env*.local

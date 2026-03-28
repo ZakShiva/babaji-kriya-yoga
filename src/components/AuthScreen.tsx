@@ -12,12 +12,14 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
     setError(null);
+    setMessage(null);
 
     try {
       if (mode === 'signup') {
@@ -30,17 +32,9 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         });
 
         if (signUpError) throw signUpError;
-        if (data.user) {
-          const { error: profileError } = await supabase.from('profiles').upsert({
-            id: data.user.id,
-            display_name: displayName || email.split('@')[0],
-            initiation_level: 0,
-            is_acharya: false,
-            is_teacher: false,
-            language: 'en',
-          });
-
-          if (profileError) throw profileError;
+        if (!data.session) {
+          setMessage('Account created. Confirm your email, then log in.');
+          return;
         }
       } else {
         const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
@@ -121,6 +115,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             />
           </label>
           {error && <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+          {message && <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{message}</p>}
           <button
             type="submit"
             disabled={loading}
